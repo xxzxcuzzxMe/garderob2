@@ -86,7 +86,8 @@ setup.mjs делает две вещи (можно и вручную):
 | `Cannot find module '.prisma/client/default'` | не сгенерирован prisma-клиент: `bunx prisma generate` и перезапустить dev. `bun install` не запускает скрипты зависимостей, поэтому клиент генерируется автоматически скриптами `postinstall` и перед каждым `next dev` |
 | `Environment variable not found: DATABASE_URL` | нет файла `.env` рядом с package.json (именно `.env`, не `.env.example`) — запустите `bun scripts/setup.mjs` |
 | `P1003: database file does not exist` | пропущен шаг с базой — `bun run db:push` |
-| `ошибка запроса (500)` при входе | смотрите текст ошибки в терминале dev-сервера; чаще всего — пустой `DATABASE_URL` в `.env` |
+| ошибка запроса (500) при входе | чаще всего — не задана переменная `DATABASE_URL` на хостинге (на Vercel/хостинге нет файлов — база из архива не едет). Приложение само создаёт таблицы и аккаунт владельца — нужно только задать `DATABASE_URL` (см. «деплой») |
+| «база данных не подключена: задайте переменную DATABASE_URL…» | это новое понятное сообщение: выполните шаги раздела «деплой» — создайте Supabase и добавьте `DATABASE_URL` в переменные окружения Vercel, затем Redeploy |
 
 фото вещей складываются в `storage/uploads/`, база — в `db/custom.db` —
 это папки песочницы/локалки; на прод (Vercel) они заменяются на Blob и
@@ -132,6 +133,11 @@ unix-сервер (standalone-сборка) — на windows для разраб
 
 ## деплой: Vercel + Supabase Postgres + Vercel Blob
 
+⚠️ **если после загрузки на Vercel вход отвечает «не удалось войти, попробуйте
+ещё раз» — это почти всегда значит, что не задана переменная `DATABASE_URL`**:
+на serverless-хостинге нет файлов, поэтому база из архива туда не едет.
+лечение — три шага ниже (занимают ~10 минут).
+
 приложение готово к деплою из репозитория — переключение «песочница ⇄ прод»
 автоматическое (по переменным окружения):
 
@@ -143,32 +149,32 @@ unix-сервер (standalone-сборка) — на windows для разраб
 - **сессия**: HMAC-cookie (`AUTH_SECRET`), работает на Vercel без изменений;
   пароли — scrypt-хэш (`src/lib/password.ts`)
 
-### шаги
+### шаги (всё автоматически — ничего запускать локально не нужно)
 
-1. **Supabase** — создайте проект (бесплатного тарифа хватает).
-   Settings → Database → Connection string → URI.
-2. **таблицы** — один раз с локальной машины из папки проекта:
-   ```bash
-   DATABASE_URL="<прямой URI, порт 5432>" bun run db:push:prod
-   ```
-   (без bun: `npx prisma db push --schema prisma/schema.prod.prisma`)
-3. **GitHub** — запушьте репозиторий (`.gitignore` уже исключает `.env`, `db/`,
+1. **Supabase** — создайте проект на [supabase.com](https://supabase.com)
+   (бесплатного тарифа хватает, при создании задайте пароль БД).
+   Settings → Database → Connection string → **URI**, порт **6543**
+   (Transaction pooler) — скопируйте и подставьте свой пароль.
+2. **GitHub** — запушьте репозиторий (`.gitignore` уже исключает `.env`, `db/`,
    `storage/`).
-4. **Vercel** — Add New… Project → импортируйте репозиторий (Next.js определится
+3. **Vercel** — Add New… Project → импортируйте репозиторий (Next.js определится
    сам; `vercel.json` уже задаёт сборку `prisma generate --schema
    prisma/schema.prod.prisma && next build`). До первого деплоя:
    - **Storage → Blob → Create database** (имя любое, например `garderob`) →
      **Connect to project** — переменная `BLOB_READ_WRITE_TOKEN` пропишется сама;
    - **Settings → Environment Variables**:
-     - `DATABASE_URL` = URI **Transaction pooler** (порт 6543) с суффиксом
-       `?pgbouncer=true&connection_limit=1`
-     - `AUTH_SECRET` = случайная строка: `openssl rand -base64 32`
-     - если включён google-вход: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-       `NEXTAUTH_SECRET`, `NEXT_PUBLIC_GOOGLE_AUTH=1` — и в google cloud console
-       добавьте redirect-адрес прод-домена (шаг 2 выше);
-5. **Deploy** — готово. Вход: логин и пароль (кнопка «регистрация» при первом
-   входе) или google-кнопкой (если настроили; слой авторизации изолирован в
-   `src/lib/auth.ts` + `src/app/api/auth/*`).
+     - `DATABASE_URL` = URI из шага 1 (порт 6543) с суффиксом
+       `?pgbouncer=true&connection_limit=1`;
+     - `AUTH_SECRET` = случайная строка: `openssl rand -base64 32`;
+     - google-ключи — только если нужен google-вход (см. выше);
+4. **Deploy** — готово. **Таблицы создадутся сами при первом обращении**, и в
+   базе автоматически появится аккаунт владельца `sssabiiinkaaa` (Сабинка,
+   пароль `garderobchik123`) — можно входить сразу после деплоя.
+   Остальные пользователи — кнопкой «регистрация».
+
+если таблицы уже есть и в них другие данные — автоинициализация ничего не
+трёт и не перезаписывает: `CREATE TABLE IF NOT EXISTS` + аккаунт создаётся
+только если его нет.
 
 нюансы:
 

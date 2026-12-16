@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { setSession } from '@/lib/auth';
 import { verifyPassword } from '@/lib/password';
+import { dbConnectProblem, ensureDbReady } from '@/lib/db-init';
 
 const USERNAME = /^[a-zA-Z0-9_.-]{3,60}$/; // логин без домена: sssabiiinkaa
 const isLogin = (v: string) => USERNAME.test(v) || /@/.test(v);
@@ -19,6 +20,7 @@ const schema = z.object({
 /** Вход по логину (имя пользователя или e-mail) и паролю. */
 export async function POST(req: NextRequest) {
   try {
+    await ensureDbReady(db);
     const json = await req.json();
     const parsed = schema.safeParse(json);
     if (!parsed.success) {
@@ -56,6 +58,14 @@ export async function POST(req: NextRequest) {
     });
   } catch (e) {
     console.error('login error', e);
-    return NextResponse.json({ error: 'не удалось войти, попробуйте ещё раз' }, { status: 500 });
+    const dbProblem = dbConnectProblem(e);
+    return NextResponse.json(
+      {
+        error:
+          dbProblem ??
+          'не удалось войти, попробуйте ещё раз',
+      },
+      { status: 500 },
+    );
   }
 }

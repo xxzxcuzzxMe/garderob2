@@ -10,4 +10,6 @@ export const db =
     log: ['warn', 'error'],
   })
 
+// таблицы и аккаунт владельца на хостинге создаются сами: при старте сервера
+// (src/instrumentation.ts) и подстраховкой в роутах входа — см. db-init.ts
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = db
