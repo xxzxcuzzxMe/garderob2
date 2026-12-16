@@ -95,7 +95,8 @@ interface AppState {
 
   // actions
   init: () => Promise<void>;
-  login: (email: string, name: string) => Promise<void>;
+  login: (loginName: string, password: string) => Promise<void>;
+  register: (loginName: string, password: string, name: string) => Promise<void>;
   renameUser: (name: string) => Promise<void>;
   logout: () => Promise<void>;
   loadItems: () => Promise<void>;
@@ -151,6 +152,17 @@ function syncUrl(tab: TabId, lookShareId: string | null) {
 
 const EMPTY_CANVAS: CanvasItem[] = [];
 
+/** общее завершение входа/регистрации: кладём юзера и подтягиваем данные */
+async function applyUser(
+  get: () => AppState,
+  set: (partial: Partial<AppState>) => void,
+  user: UserDTO,
+): Promise<void> {
+  set({ user, tab: "gallery" });
+  syncUrl("gallery", null);
+  await Promise.all([get().loadItems(), get().loadLooks()]);
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   user: null,
   authChecked: false,
@@ -203,14 +215,20 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  login: async (email, name) => {
+  login: async (loginName, password) => {
     const { user } = await api<{ user: UserDTO }>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, name }),
+      body: JSON.stringify({ login: loginName, password }),
     });
-    set({ user, tab: "gallery" });
-    syncUrl("gallery", null);
-    await Promise.all([get().loadItems(), get().loadLooks()]);
+    await applyUser(get, set, user);
+  },
+
+  register: async (loginName, password, name) => {
+    const { user } = await api<{ user: UserDTO }>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ login: loginName, password, name }),
+    });
+    await applyUser(get, set, user);
   },
 
   logout: async () => {

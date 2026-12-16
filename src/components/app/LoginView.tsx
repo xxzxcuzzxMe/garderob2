@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
-import { Loader2, Mail, Send } from "lucide-react";
+import { Loader2, Lock, Mail, Send, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,8 @@ import { useAppStore } from "@/store/app-store";
 
 /** кнопка google показывается, только если ключи настроены в .env */
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_AUTH === "1";
+
+type Mode = "login" | "register";
 
 const GoogleIcon = () => (
   <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden>
@@ -23,26 +25,65 @@ const GoogleIcon = () => (
 );
 
 export function LoginView() {
-  const login = useAppStore((s) => s.login);
-  const [email, setEmail] = useState("");
+  const loginAction = useAppStore((s) => s.login);
+  const registerAction = useAppStore((s) => s.register);
+
+  const [mode, setMode] = useState<Mode>("login");
+  const [login, setLogin] = useState("");
+  const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setError(null);
+    setPassword2("");
+  };
+
+  // логин: имя пользователя (sssabiiinkaa) или e-mail
+  const loginLooksValid = (v: string) =>
+    /^[a-zA-Z0-9_.-]{3,60}$/.test(v) || /^\S+@\S+\.\S+$/.test(v);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
     setError(null);
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-      setError("похоже, в e-mail опечатка");
+
+    if (!loginLooksValid(login.trim())) {
+      setError("похоже, в логине опечатка");
       return;
     }
+    if (password.length < 6) {
+      setError("пароль — минимум 6 символов");
+      return;
+    }
+    if (mode === "register" && password !== password2) {
+      setError("пароли не совпадают");
+      return;
+    }
+
     setLoading(true);
     try {
-      await login(email.trim().toLowerCase(), name.trim());
-      toast.success("добро пожаловать в гардероб!");
+      const norm = login.trim().toLowerCase();
+      if (mode === "login") {
+        await loginAction(norm, password);
+        toast.success("с возвращением!");
+      } else {
+        await registerAction(norm, password, name.trim());
+        toast.success("аккаунт создан — добро пожаловать в гардероб!");
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "не удалось войти, попробуйте ещё раз");
+      if (err instanceof ApiError && err.status === 404) {
+        // аккаунта нет — сразу подсказываем переключиться на регистрацию
+        setError("аккаунта с таким логином нет — зарегистрируйтесь");
+        setMode("register");
+      } else {
+        setError(
+          err instanceof ApiError ? err.message : "не получилось, попробуйте ещё раз",
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -54,13 +95,14 @@ export function LoginView() {
     if (googleLoading) return;
     setGoogleLoading(true);
     try {
-      // signIn сам получает csrf-токен и перенаправляет на выбор аккаунта google
       await signIn("google", { callbackUrl: "/" });
     } catch {
       setGoogleLoading(false);
       setError("не удалось начать вход через google, попробуйте ещё раз");
     }
   };
+
+  const isLogin = mode === "login";
 
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-10">
@@ -80,18 +122,46 @@ export function LoginView() {
           className="space-y-4 rounded-2xl border bg-card p-6 shadow-sm"
           noValidate
         >
+          {/* переключатель вход / регистрация */}
+          <div
+            role="tablist"
+            aria-label="вход или регистрация"
+            className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+          >
+            {(
+              [
+                ["login", "вход"],
+                ["register", "регистрация"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={mode === value}
+                onClick={() => switchMode(value)}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  mode === value
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
           <div className="space-y-2">
-            <Label htmlFor="login-email">e-mail</Label>
+            <Label htmlFor="login-name">логин</Label>
             <div className="relative">
               <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
               <Input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="login-name"
+                type="text"
+                autoComplete="username"
+                placeholder="имя пользователя или e-mail"
+                value={login}
+                onChange={(e) => setLogin(e.target.value)}
                 className="pl-9"
                 aria-invalid={!!error}
                 aria-describedby={error ? "login-error" : undefined}
@@ -101,19 +171,66 @@ export function LoginView() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="login-name">
-              имя <span className="font-normal text-muted-foreground">(необязательно)</span>
-            </Label>
-            <Input
-              id="login-name"
-              type="text"
-              autoComplete="name"
-              placeholder="как вас звать?"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={60}
-            />
+            <Label htmlFor="login-password">пароль</Label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input
+                id="login-password"
+                type="password"
+                autoComplete={isLogin ? "current-password" : "new-password"}
+                placeholder="минимум 6 символов"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                minLength={6}
+                maxLength={200}
+                className="pl-9"
+                aria-invalid={!!error}
+                aria-describedby={error ? "login-error" : undefined}
+                required
+              />
+            </div>
           </div>
+
+          {!isLogin && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="login-password2">повторите пароль</Label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                  <Input
+                    id="login-password2"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder="ещё раз"
+                    value={password2}
+                    onChange={(e) => setPassword2(e.target.value)}
+                    maxLength={200}
+                    className="pl-9"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="login-username">
+                  имя <span className="font-normal text-muted-foreground">(необязательно)</span>
+                </Label>
+                <div className="relative">
+                  <UserRound className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                  <Input
+                    id="login-username"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="как вас звать?"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    maxLength={60}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+            </>
+          )}
 
           {error && (
             <p id="login-error" role="alert" className="text-sm text-destructive">
@@ -127,8 +244,24 @@ export function LoginView() {
             ) : (
               <Send className="h-4 w-4" aria-hidden />
             )}
-            {loading ? "входим…" : "войти в гардероб"}
+            {loading
+              ? isLogin
+                ? "входим…"
+                : "создаём аккаунт…"
+              : isLogin
+                ? "войти в гардероб"
+                : "создать аккаунт"}
           </Button>
+
+          {isLogin && (
+            <button
+              type="button"
+              onClick={() => switchMode("register")}
+              className="block w-full text-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              нет аккаунта? зарегистрируйтесь
+            </button>
+          )}
 
           {GOOGLE_ENABLED && (
             <>
@@ -156,7 +289,7 @@ export function LoginView() {
           )}
 
           <p className="text-center text-xs text-muted-foreground">
-            вход по e-mail без пароля: аккаунт создаётся сразу, письмо не отправляется
+            логин — имя пользователя или e-mail; пароль хранится только в виде хэша
             {GOOGLE_ENABLED ? " — или воспользуйтесь google" : ""}.
           </p>
         </form>

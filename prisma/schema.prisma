@@ -10,13 +10,14 @@ datasource db {
 // Структура зеркально переносится на Supabase (Postgres): см. supabase/schema.sql
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  items     Item[]
-  looks     Look[]
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String? // scrypt-хэш пароля; null = аккаунт из старого безпарольного входа
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  items        Item[]
+  looks        Look[]
 }
 
 model Item {

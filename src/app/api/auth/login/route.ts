@@ -2,16 +2,21 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
 import { setSession } from '@/lib/auth';
+import { verifyPassword } from '@/lib/password';
+
+const USERNAME = /^[a-zA-Z0-9_.-]{3,60}$/; // логин без домена: sssabiiinkaa
+const isLogin = (v: string) => USERNAME.test(v) || /@/.test(v);
 
 const schema = z.object({
-  email: z.string().trim().toLowerCase().email('некорректный e-mail'),
-  name: z.string().trim().max(60).optional().or(z.literal('')),
+  login: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .refine((v) => isLogin(v), 'логин — 3–60 символов латиницей/цифрами либо e-mail'),
+  password: z.string().min(1, 'введите пароль').max(200),
 });
 
-/**
- * Демо-«magic link»: в песочнице письмо не отправляется — вход сразу.
- * При подключении Supabase роут заменяется на supabase.auth.signInWithOtp.
- */
+/** Вход по логину (имя пользователя или e-mail) и паролю. */
 export async function POST(req: NextRequest) {
   try {
     const json = await req.json();
@@ -22,16 +27,27 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const { email, name } = parsed.data;
+    const { login, password } = parsed.data;
 
-    let user = await db.user.findUnique({ where: { email } });
+    const user = await db.user.findUnique({ where: { email: login } });
     if (!user) {
-      const fallbackName = email.split('@')[0] || 'модник';
-      user = await db.user.create({
-        data: { email, name: name || fallbackName },
-      });
-    } else if (name && name !== user.name) {
-      user = await db.user.update({ where: { id: user.id }, data: { name } });
+      return NextResponse.json(
+        { error: 'аккаунта с таким логином нет — сначала зарегистрируйтесь' },
+        { status: 404 },
+      );
+    }
+    if (!user.passwordHash) {
+      // аккаунт, созданный google-входом: пароль задаётся «регистрацией» с этим же логином
+      return NextResponse.json(
+        {
+          error:
+            'у аккаунта ещё нет пароля — зарегистрируйтесь с тем же логином, чтобы задать его',
+        },
+        { status: 409 },
+      );
+    }
+    if (!verifyPassword(password, user.passwordHash)) {
+      return NextResponse.json({ error: 'неверный пароль' }, { status: 401 });
     }
 
     await setSession(user.id);
