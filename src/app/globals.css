@@ -1,0 +1,271 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-app-sans);
+  --font-display: var(--font-app-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* ============================================================
+   дизайн-токены «гардероб»
+   светлaя тема — «бумага»: тёплый офф-уайт + чернильный текст
+   тёмная тема — «чернила»: тёплый графит + кремовый текст
+   акцент — сигнальный жёлтый, как на макете (чёрный текст поверх)
+   ============================================================ */
+
+:root {
+  --radius: 0.75rem;
+
+  --font-app-sans: var(--font-inter-tight), system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-app-display: var(--font-playfair), Georgia, "Times New Roman", serif;
+
+  --background: #faf8f4;
+  --foreground: #211d19;
+  --card: #ffffff;
+  --card-foreground: #211d19;
+  --popover: #ffffff;
+  --popover-foreground: #211d19;
+  --primary: #211d19;
+  --primary-foreground: #faf8f4;
+  --secondary: #f1ece3;
+  --secondary-foreground: #4a443e;
+  --muted: #f1ece3;
+  --muted-foreground: #7d746c;
+  --accent: #ecc63f;
+  --accent-foreground: #211d19;
+  --destructive: #b3261e;
+  --destructive-foreground: #fff5f3;
+  --border: #e8e1d5;
+  --input: #e8e1d5;
+  --ring: #b4532a;
+  --chart-1: #b4532a;
+  --chart-2: #77764a;
+  --chart-3: #38548c;
+  --chart-4: #de9ba8;
+  --chart-5: #7a4e2d;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #211d19;
+  --sidebar-primary: #211d19;
+  --sidebar-primary-foreground: #faf8f4;
+  --sidebar-accent: #f1ece3;
+  --sidebar-accent-foreground: #4a443e;
+  --sidebar-border: #e8e1d5;
+  --sidebar-ring: #b4532a;
+}
+
+.dark {
+  --background: #141210;
+  --foreground: #ece7df;
+  --card: #1c1917;
+  --card-foreground: #ece7df;
+  --popover: #1c1917;
+  --popover-foreground: #ece7df;
+  --primary: #ece7df;
+  --primary-foreground: #141210;
+  --secondary: #262220;
+  --secondary-foreground: #cfc7bd;
+  --muted: #262220;
+  --muted-foreground: #9e948a;
+  --accent: #f2cf4a;
+  --accent-foreground: #17130d;
+  --destructive: #e57168;
+  --destructive-foreground: #1d0f0d;
+  --border: #2c2823;
+  --input: #2c2823;
+  --ring: #d97f53;
+  --chart-1: #d97f53;
+  --chart-2: #a3a06b;
+  --chart-3: #8fb0dd;
+  --chart-4: #e8b6c1;
+  --chart-5: #c99a76;
+  --sidebar: #1c1917;
+  --sidebar-foreground: #ece7df;
+  --sidebar-primary: #ece7df;
+  --sidebar-primary-foreground: #141210;
+  --sidebar-accent: #262220;
+  --sidebar-accent-foreground: #cfc7bd;
+  --sidebar-border: #2c2823;
+  --sidebar-ring: #d97f53;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  .dark html,
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-app-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  img {
+    -webkit-user-drag: none;
+  }
+}
+
+/* акцентный шрифт: слово «гардероб» и крупные заголовки */
+@utility display {
+  font-family: var(--font-app-display);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* чипы-фильтры: пилюля; активный — жёлтый, как на макете */
+@utility chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  border-radius: calc(infinity * 1px);
+  border-width: 1px;
+  border-color: var(--border);
+  padding-inline: 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--muted-foreground);
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+  cursor: pointer;
+  &:hover {
+    border-color: color-mix(in srgb, var(--foreground) 35%, transparent);
+    color: var(--foreground);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+@utility chip-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-foreground);
+  font-weight: 500;
+  &:hover {
+    border-color: var(--accent);
+    color: var(--accent-foreground);
+  }
+}
+
+/* подпись секции фильтров — маленькими буквами, с трекингом */
+@utility section-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--muted-foreground);
+}
+
+/* тонкий скроллбар для длинных списков/пикеров */
+@utility scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted-foreground) 45%, transparent) transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--muted-foreground) 40%, transparent);
+    border-radius: 8px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* скелетон-мерцание */
+@keyframes shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+@utility skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--muted) 0%,
+    color-mix(in srgb, var(--muted-foreground) 12%, var(--muted)) 40%,
+    var(--muted) 80%
+  );
+  background-size: 800px 100%;
+  animation: shimmer 1.6s infinite linear;
+}
+
+/* «собери за меня»: прокрутка вещей */
+@keyframes slot-roll {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  61% {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

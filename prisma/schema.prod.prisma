@@ -1,0 +1,97 @@
+// Продакшен-схема для Supabase Postgres (Vercel).
+// Отличается от prisma/schema.prisma только провайдером:
+// песочница предпросмотра работает на SQLite, прод — на Postgres.
+//
+//   создать таблицы:    DATABASE_URL="postgres://..." bun run db:push:prod
+//   сгенерировать клиент: bun run db:generate:prod
+//
+// (используется vercel.json → buildCommand перед next build)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items     Item[]
+  looks     Look[]
+}
+
+model Item {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String?
+  image     String
+  thumb     String
+  bgRemoved Boolean    @default(false)
+  category  String
+  colorName String
+  colorHex  String
+  season    String
+  note      String?
+  favorite  Boolean    @default(false)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  lookItems LookItem[]
+  photos    ItemPhoto[]
+
+  @@index([userId])
+  @@index([userId, category])
+  @@index([userId, season])
+}
+
+model ItemPhoto {
+  id        String   @id @default(cuid())
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  image     String
+  thumb     String
+  bgRemoved Boolean  @default(false)
+  createdAt DateTime @default(now())
+  lookItems LookItem[]
+
+  @@index([itemId])
+}
+
+model Look {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shareId   String     @unique @default(cuid())
+  title     String
+  dressCode String
+  season    String
+  palette   String
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     LookItem[]
+
+  @@index([userId])
+}
+
+model LookItem {
+  id      String      @id @default(cuid())
+  lookId String
+  itemId String
+  slot   Int         @default(0)
+  x      Float?
+  y      Float?
+  scale  Float?
+  photoId String?
+  look   Look        @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  item   Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  photo  ItemPhoto?  @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@index([lookId])
+}

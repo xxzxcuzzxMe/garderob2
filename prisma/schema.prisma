@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Структура зеркально переносится на Supabase (Postgres): см. supabase/schema.sql
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  items     Item[]
+  looks     Look[]
+}
+
+model Item {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String? // название вещи, например «белая рубашка оверсайз»
+  image     String // url главного фото (webp/png с прозрачностью либо svg-скетч)
+  thumb     String // url миниатюры главного фото (webp ~480px)
+  bgRemoved Boolean    @default(false) // удалён ли фон у главного фото
+  category  String // top | bottom | outerwear | dresses | shoes | accessory | jewelry
+  colorName String // «чёрный»
+  colorHex  String // #232326
+  season    String // summer | winter | demi | multi
+  note      String? // заметка о вещи (не название)
+  favorite  Boolean    @default(false)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  lookItems LookItem[]
+  photos    ItemPhoto[]
+
+  @@index([userId])
+  @@index([userId, category])
+  @@index([userId, season])
+}
+
+// альтернативные виды вещи: фото спереди/сзади/деталей — главное фото живёт в Item
+model ItemPhoto {
+  id        String   @id @default(cuid())
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  image     String // url полного изображения вида
+  thumb     String // url миниатюры вида
+  bgRemoved Boolean  @default(false)
+  createdAt DateTime @default(now())
+  lookItems LookItem[]
+
+  @@index([itemId])
+}
+
+model Look {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shareId   String     @unique @default(cuid())
+  title     String
+  dressCode String // casual | business | sport | fancy | home | vacation
+  season    String // summer | winter | demi | multi
+  palette   String // mono | contrast | dopamine
+  notes     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  items     LookItem[]
+
+  @@index([userId])
+}
+
+model LookItem {
+  id      String      @id @default(cuid())
+  lookId String
+  itemId String
+  slot   Int         @default(0) // z-порядок: больше — выше
+  x      Float? // центр по горизонтали, доля ширины холста (0..1)
+  y      Float? // центр по вертикали, доля высоты холста (0..1)
+  scale  Float? // ширина вещи, доля ширины холста (0..1)
+  photoId String? // какой вид вещи использован; null = главное фото
+  look   Look        @relation(fields: [lookId], references: [id], onDelete: Cascade)
+  item   Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  photo  ItemPhoto?  @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@index([lookId])
+  // уникальность (lookId, itemId) снята: в образе могут быть разные виды одной вещи;
+  // дубликаты одного и того же вида отсекаются на клиенте при добавлении на холст
+}
